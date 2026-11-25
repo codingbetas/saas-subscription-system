@@ -22,6 +22,12 @@ export interface Subscription {
   start_date: string;
   end_date: string;
   is_active: boolean;
+  plan?: {           // <--- Add this block
+    id: number;
+    name: string;
+    price: number;
+    duration_days: number;
+  };
 }
 
 // Update this to match your SaaS Analytics/Admin logic

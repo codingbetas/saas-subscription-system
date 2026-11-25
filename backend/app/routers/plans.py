@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from app.database import SessionLocal
 from app import models, schemas
-from app.dependencies import get_current_user
+from app.dependencies import get_current_user, get_current_admin
 
 router = APIRouter(prefix="/plans", tags=["Plans"])
 
@@ -21,7 +21,7 @@ def get_db():
 def create_plan(
     plan: schemas.PlanCreate,
     db: Session = Depends(get_db),
-    current_user=Depends(get_current_user)
+    current_user=Depends(get_current_admin)
 ):
 
     existing_plan = db.query(models.Plan).filter(

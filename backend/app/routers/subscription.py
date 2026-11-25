@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timedelta
 
 from app.database import SessionLocal
@@ -77,7 +77,9 @@ def get_my_subscription(
     current_user: models.User = Depends(get_current_user)
 ):
 
-    subscription = db.query(models.Subscription).filter(
+    subscription = db.query(models.Subscription).options(
+        joinedload(models.Subscription.plan) # <--- ADD THIS
+    ).filter(
         models.Subscription.user_id == current_user.id,
         models.Subscription.is_active == True
     ).first()
