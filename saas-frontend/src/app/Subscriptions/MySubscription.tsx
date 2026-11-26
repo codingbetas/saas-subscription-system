@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import api from "@/utils/api";
 import { useRouter } from "next/navigation";
 import { Plan, Subscription } from "@/types";
@@ -16,6 +16,8 @@ export default function MySubscription() {
   const [days, setDays] = useState(30);
 
   const router = useRouter();
+
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -74,23 +76,30 @@ export default function MySubscription() {
 
   const handleSubscribe = async (planId: number) => {
     try {
-      // Browser native UUID generation
-      const idempotencyKey = crypto.randomUUID();
+      // Generate key ONLY if we don't already have one for this session
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = crypto.randomUUID();
+      }
 
       await api.post(
         `/subscription/subscribe/${planId}`,
         {},
         {
           headers: {
-            "X-Idempotency-Key": idempotencyKey,
+            "X-Idempotency-Key": idempotencyKeyRef.current,
           },
         },
       );
 
       fetchData();
       alert("Subscribed successfully!");
+
+      // Clear the key on success so the next plan gets a new key
+      idempotencyKeyRef.current = null;
     } catch (err: any) {
       alert(err.response?.data?.detail || "Subscription failed");
+      // Note: We DO NOT clear the key here. If it fails, the user clicking
+      // again will use the exact same key to safely retry!
     }
   };
 
