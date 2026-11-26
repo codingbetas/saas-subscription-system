@@ -3,17 +3,17 @@ import { useState } from "react";
 import api from "@/utils/api";
 import { useRouter } from "next/navigation";
 import { setToken } from "@/utils/auth";
+import { toast } from "sonner"; // <--- IMPORT
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false); // New state
+  const [showPassword, setShowPassword] = useState(false);
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      // FastAPI OAuth2 expects form data, not JSON
       const formData = new URLSearchParams();
       formData.append("username", email);
       formData.append("password", password);
@@ -23,10 +23,11 @@ export default function LoginPage() {
       });
 
       setToken(res.data.access_token);
+      toast.success("Login successful! Welcome back."); // <--- TOAST
       router.push("/dashboard");
     } catch (err: any) {
       console.error("Login Failed:", err.response?.data || err.message);
-      alert("Login failed: " + (err.response?.data?.detail || "Check console"));
+      toast.error(err.response?.data?.detail || "Invalid credentials"); // <--- TOAST
     }
   };
 
