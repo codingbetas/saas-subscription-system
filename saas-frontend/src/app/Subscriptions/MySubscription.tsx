@@ -9,7 +9,7 @@ export default function MySubscription() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false); // Moved to top
-  
+
   // Form state
   const [name, setName] = useState("");
   const [price, setPrice] = useState(0);
@@ -19,7 +19,7 @@ export default function MySubscription() {
 
   const fetchData = async () => {
     setLoading(true);
-    
+
     // 1. Fetch Subscription
     try {
       const subRes = await api.get("/subscription/my-subscription");
@@ -44,7 +44,7 @@ export default function MySubscription() {
     } catch (err) {
       setPlans([]);
     }
-    
+
     // 3. Check Admin Status
     try {
       const userRes = await api.get("/users/me");
@@ -69,6 +69,28 @@ export default function MySubscription() {
       fetchData(); // Refresh the list after creating
     } catch (err) {
       alert("Failed to create plan. Are you admin?");
+    }
+  };
+
+  const handleSubscribe = async (planId: number) => {
+    try {
+      // Browser native UUID generation
+      const idempotencyKey = crypto.randomUUID();
+
+      await api.post(
+        `/subscription/subscribe/${planId}`,
+        {},
+        {
+          headers: {
+            "X-Idempotency-Key": idempotencyKey,
+          },
+        },
+      );
+
+      fetchData();
+      alert("Subscribed successfully!");
+    } catch (err: any) {
+      alert(err.response?.data?.detail || "Subscription failed");
     }
   };
 
@@ -116,25 +138,35 @@ export default function MySubscription() {
         {plans.length === 0 ? (
           <p className="text-gray-500">No plans found. Create one above!</p>
         ) : (
-          plans.map((plan: any) => (
-            <div
-              key={plan.id}
-              className="p-4 border rounded-xl shadow-sm flex justify-between items-center bg-white"
-            >
-              <div>
-                <h3 className="font-bold text-lg text-black">{plan.name}</h3>
-                <p className="text-gray-600">
-                  ${plan.price} for {plan.duration_days} days
-                </p>
-              </div>
-              <button
-                onClick={() => api.post(`/subscription/subscribe/${plan.id}`)}
-                className="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition"
+          plans.map((plan: any) => {
+            // THIS IS THE MAGIC LINE
+            const isCurrentPlan = mySub?.plan_id === plan.id;
+
+            return (
+              <div
+                key={plan.id}
+                className="p-4 border rounded-xl shadow-sm flex justify-between items-center bg-white"
               >
-                Subscribe
-              </button>
-            </div>
-          ))
+                <div>
+                  <h3 className="font-bold text-lg text-black">{plan.name}</h3>
+                  <p className="text-gray-600">
+                    ${plan.price} for {plan.duration_days} days
+                  </p>
+                </div>
+                <button
+                  disabled={isCurrentPlan}
+                  onClick={() => handleSubscribe(plan.id)}
+                  className={`px-6 py-2 rounded-lg font-medium transition ${
+                    isCurrentPlan
+                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      : "bg-green-600 hover:bg-green-700 text-white"
+                  }`}
+                >
+                  {isCurrentPlan ? "Current Plan" : "Subscribe"}
+                </button>
+              </div>
+            );
+          })
         )}
       </div>
     </div>
