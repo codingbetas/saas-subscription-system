@@ -1,13 +1,14 @@
+import os
+import stripe 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 from datetime import datetime, timedelta
-
 from app.database import SessionLocal
 from app.dependencies import get_current_user
 from app import models
 from app.schemas import SubscriptionResponse
 import json
-from fastapi import Header
+from fastapi import Header, Request
 from app.schemas import SubscriptionResponse
 
 router = APIRouter(prefix="/subscription", tags=["Subscription"])
@@ -114,3 +115,87 @@ def subscribe(
     # Update the response with the real ID before returning
     final_response = SubscriptionResponse.model_validate(subscription)
     return final_response
+
+stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
+
+@router.post("/checkout/{plan_id}")
+def create_checkout_session(
+    plan_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    plan = db.query(models.Plan).filter(models.Plan.id == plan_id).first()
+    if not plan:
+        raise HTTPException(status_code=404, detail="Plan not found")
+
+    try:
+        checkout_session = stripe.checkout.Session.create(
+            # payment_method_types=['card'],
+            line_items=[{
+                'price_data': {
+                    'currency': 'usd',
+                    'product_data': {'name': plan.name},
+                    'unit_amount': int(plan.price * 100),  # Stripe uses cents
+                },
+                'quantity': 1,
+            }],
+            mode='payment',
+            success_url=os.getenv("STRIPE_SUCCESS_URL"),
+            cancel_url=os.getenv("STRIPE_CANCEL_URL"),
+            client_reference_id=str(current_user.id),
+            metadata={"plan_id": str(plan.id)}
+        )
+        return {"checkout_url": checkout_session.url}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+@router.post("/webhook")
+async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature")
+    webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET")
+
+    try:
+        # Verify the webhook actually came from Stripe
+        event = stripe.Webhook.construct_event(
+            payload, sig_header, webhook_secret
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="Invalid payload")
+    except stripe.error.SignatureVerificationError as e:
+        raise HTTPException(status_code=400, detail="Invalid signature")
+
+    # Handle the checkout.session.completed event
+    if event['type'] == 'checkout.session.completed':
+        session = event['data']['object'].to_dict()
+        
+        user_id = int(session['client_reference_id'])
+        plan_id = int(session['metadata']['plan_id'])
+
+        # Create the subscription
+        plan = db.query(models.Plan).filter(models.Plan.id == plan_id).first()
+        if plan:
+            start_date = datetime.utcnow()
+            end_date = start_date + timedelta(days=plan.duration_days)
+
+            subscription = models.Subscription(
+                user_id=user_id,
+                plan_id=plan_id,
+                start_date=start_date,
+                end_date=end_date,
+                is_active=True
+            )
+            db.add(subscription)
+            
+            # Fire the outbox event for the background worker
+            event_payload = json.dumps({"user_id": user_id, "plan_name": plan.name})
+            outbox_event = models.OutboxEvent(
+                event_type="subscription.created",
+                payload=event_payload
+            )
+            db.add(outbox_event)
+            db.commit()
+            
+            print(f"✅ Successfully created subscription for User {user_id} on Plan {plan_id}")
+
+    return {"status": "success"}

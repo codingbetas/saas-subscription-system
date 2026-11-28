@@ -11,6 +11,7 @@ export default function MySubscription() {
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
   const [subscribingTo, setSubscribingTo] = useState<number | null>(null);
+
   const [name, setName] = useState("");
   const [price, setPrice] = useState(0);
   const [days, setDays] = useState(30);
@@ -38,7 +39,6 @@ export default function MySubscription() {
       const userRes = await api.get("/users/me");
       if (userRes.data.role === "admin") setIsAdmin(true);
     } catch (e) {}
-    
     setLoading(false);
   };
 
@@ -50,7 +50,7 @@ export default function MySubscription() {
     e.preventDefault();
     try {
       await api.post("/plans/", {
-        name: name,
+        name,
         price: Number(price),
         duration_days: Number(days),
       });
@@ -64,93 +64,176 @@ export default function MySubscription() {
   const handleSubscribe = async (planId: number) => {
     setSubscribingTo(planId);
     try {
-      if (!idempotencyKeyRef.current) {
-        idempotencyKeyRef.current = crypto.randomUUID();
-      }
-      await api.post(`/subscription/subscribe/${planId}`, {}, {
-        headers: { "X-Idempotency-Key": idempotencyKeyRef.current },
-      });
-      toast.success("Subscribed successfully! 🎉", { duration: 4000 });
-      idempotencyKeyRef.current = null;
-      fetchData();
+      // 1. Ask our backend to create a Stripe Checkout Session
+      const res = await api.post(`/subscription/checkout/${planId}`);
+
+      // 2. Redirect the browser to Stripe's secure payment page
+      window.location.href = res.data.checkout_url;
     } catch (err: any) {
-      toast.error(err.response?.data?.detail || "Subscription failed", { duration: 4000 });
-    } finally {
+      toast.error(err.response?.data?.detail || "Failed to start checkout", {
+        duration: 4000,
+      });
       setSubscribingTo(null);
     }
   };
 
-  if (loading) return <div className="p-8 text-center text-gray-400">Loading plans...</div>;
+  if (loading)
+    return (
+      <div className="flex justify-center p-20">
+        <div className="w-8 h-8 border-4 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
 
   return (
-    <div className="p-8 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">Plan Management</h1>
+    <div className="max-w-5xl mx-auto">
+      <div className="mb-12">
+        <h1 className="text-3xl font-bold text-white mb-2">Billing & Plans</h1>
+        <p className="text-slate-400">
+          Manage your subscription and choose the plan that fits your needs.
+        </p>
+      </div>
 
+      {/* Admin Panel */}
       {isAdmin && (
-        <form onSubmit={handleCreatePlan} className="mb-8 p-6 border border-gray-700 rounded-xl bg-gray-800/50 flex gap-4">
-          <input
-            placeholder="Plan Name"
-            onChange={(e) => setName(e.target.value)}
-            className="p-2 rounded bg-black/20 text-white"
-            required
-          />
-          <input
-            type="number"
-            placeholder="Price"
-            onChange={(e) => setPrice(Number(e.target.value))}
-            className="p-2 rounded bg-black/20 text-white"
-            required
-          />
-          <input
-            type="number"
-            placeholder="Days"
-            onChange={(e) => setDays(Number(e.target.value))}
-            className="p-2 rounded bg-black/20 text-white w-24"
-            value={days}
-            required
-          />
-          <button type="submit" className="bg-purple-600 hover:bg-purple-500 px-4 py-2 rounded text-white font-bold transition">
-            Create Plan
-          </button>
-        </form>
+        <div className="mb-12 p-6 border border-purple-500/30 rounded-2xl bg-purple-900/10 shadow-lg shadow-purple-900/20">
+          <h3 className="text-sm font-bold text-purple-400 uppercase mb-4 tracking-wider">
+            Admin Controls
+          </h3>
+          <form onSubmit={handleCreatePlan} className="flex flex-wrap gap-4">
+            <input
+              placeholder="Plan Name"
+              onChange={(e) => setName(e.target.value)}
+              className="p-3 rounded-lg bg-black/40 border border-slate-700 text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+              required
+            />
+            <input
+              type="number"
+              placeholder="Price ($)"
+              onChange={(e) => setPrice(Number(e.target.value))}
+              className="p-3 rounded-lg bg-black/40 border border-slate-700 text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none w-32"
+              required
+            />
+            <input
+              type="number"
+              placeholder="Days"
+              onChange={(e) => setDays(Number(e.target.value))}
+              className="p-3 rounded-lg bg-black/40 border border-slate-700 text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none w-32"
+              value={days}
+              required
+            />
+            <button
+              type="submit"
+              className="bg-purple-600 hover:bg-purple-500 px-6 py-3 rounded-lg text-white font-bold transition-all shadow-[0_0_15px_rgba(147,51,234,0.5)]"
+            >
+              Create Plan
+            </button>
+          </form>
+        </div>
       )}
 
-      <div className="grid gap-4">
-        {plans.length === 0 ? (
-          <p className="text-gray-500">No plans found. Create one above!</p>
-        ) : (
-          plans.map((plan: any) => {
-            const isCurrentPlan = mySub?.plan_id === plan.id;
-            return (
-              <div key={plan.id} className="p-4 border border-gray-700 rounded-xl shadow-sm flex justify-between items-center bg-[#1a1f2e]">
-                <div>
-                  <h3 className="font-bold text-lg text-white">{plan.name}</h3>
-                  <p className="text-gray-400">
-                    ${plan.price} for {plan.duration_days} days
-                  </p>
+      {/* Premium Pricing Cards */}
+      <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {plans.map((plan: any) => {
+          const isCurrentPlan = mySub?.plan_id === plan.id;
+          return (
+            <div
+              key={plan.id}
+              className={`relative p-8 rounded-3xl border transition-all duration-300 flex flex-col ${isCurrentPlan ? "border-purple-500 bg-gradient-to-b from-purple-900/40 to-[#0f1117] shadow-[0_0_40px_rgba(147,51,234,0.2)]" : "border-slate-800 bg-[#161a23] hover:border-slate-600 hover:-translate-y-1"}`}
+            >
+              {isCurrentPlan && (
+                <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2">
+                  <span className="bg-purple-500 text-white text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider shadow-lg">
+                    Current Plan
+                  </span>
                 </div>
-                <button
-                  disabled={isCurrentPlan || subscribingTo === plan.id}
-                  onClick={() => handleSubscribe(plan.id)}
-                  className={`px-6 py-2 rounded-lg font-medium transition flex items-center gap-2 ${
-                    isCurrentPlan
-                      ? "bg-gray-600 text-gray-300 cursor-not-allowed"
-                      : subscribingTo === plan.id
-                        ? "bg-green-500 opacity-70 cursor-wait text-white"
-                        : "bg-green-600 hover:bg-green-700 text-white"
-                  }`}
-                >
-                  {isCurrentPlan ? "Current Plan" : subscribingTo === plan.id ? (
-                    <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      Processing...
-                    </>
-                  ) : ("Subscribe")}
-                </button>
+              )}
+
+              <h3 className="text-xl font-bold text-white mb-2">{plan.name}</h3>
+              <div className="flex items-baseline mb-6">
+                <span className="text-4xl font-extrabold text-white">
+                  ${plan.price}
+                </span>
+                <span className="text-slate-400 ml-2">
+                  / {plan.duration_days} days
+                </span>
               </div>
-            );
-          })
-        )}
+
+              <ul className="flex-1 space-y-4 mb-8 text-slate-300">
+                <li className="flex items-center gap-3">
+                  <svg
+                    className="w-5 h-5 text-purple-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  Full API Access
+                </li>
+                <li className="flex items-center gap-3">
+                  <svg
+                    className="w-5 h-5 text-purple-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  24/7 Priority Support
+                </li>
+                <li className="flex items-center gap-3">
+                  <svg
+                    className="w-5 h-5 text-purple-400"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                  Advanced Analytics
+                </li>
+              </ul>
+
+              <button
+                disabled={isCurrentPlan || subscribingTo === plan.id}
+                onClick={() => handleSubscribe(plan.id)}
+                className={`w-full py-3 rounded-xl font-bold transition-all flex justify-center items-center gap-2 ${
+                  isCurrentPlan
+                    ? "bg-slate-800 text-slate-500 cursor-not-allowed"
+                    : subscribingTo === plan.id
+                      ? "bg-purple-600/50 text-white cursor-wait"
+                      : "bg-white text-black hover:bg-gray-200 hover:scale-[1.02] shadow-[0_0_20px_rgba(255,255,255,0.1)]"
+                }`}
+              >
+                {isCurrentPlan ? (
+                  "Active"
+                ) : subscribingTo === plan.id ? (
+                  <>
+                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>{" "}
+                    Processing...
+                  </>
+                ) : (
+                  "Upgrade Now"
+                )}
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

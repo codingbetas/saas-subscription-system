@@ -1,124 +1,92 @@
 "use client";
 import { useEffect, useState } from "react";
 import api from "@/utils/api";
-import MySubscription from "@/app/Subscriptions/MySubscription";
+import { useRouter } from "next/navigation";
 
 export default function DashboardPage() {
   const [user, setUser] = useState<any>(null);
   const [stats, setStats] = useState({ totalSubscribers: 0, activePlans: 0 });
+  const router = useRouter();
 
   useEffect(() => {
     const loadDashboard = async () => {
       try {
-        // 1. Get user info
         const userRes = await api.get("/users/me");
         setUser(userRes.data);
 
-        // 2. Fetch stats ONLY if admin
         if (userRes.data.role === "admin") {
-          try {
-            const statsRes = await api.get("/admin/stats");
-            setStats(statsRes.data);
-          } catch (statErr: any) {
-            console.error(
-              "Stats fetch failed:",
-              statErr.response?.data || statErr.message,
-            );
-          }
+          const statsRes = await api.get("/admin/stats");
+          setStats(statsRes.data);
         }
       } catch (err: any) {
-        if (err.response?.status === 401) {
-          window.location.href = "/login"; // Force login if token dead
-        } else {
-          console.error("User fetch failed:", err.message);
-        }
+        if (err.response?.status === 401) router.push("/login");
       }
     };
     loadDashboard();
-  }, []);
+  }, [router]);
+
+  if (!user)
+    return (
+      <div className="flex justify-center p-20">
+        <div className="w-8 h-8 border-4 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+      </div>
+    );
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
-      <header className="flex justify-between items-end">
-        <div>
-          <h1 className="text-4xl font-black text-white">Console</h1>
-          {/* Only show email if user exists */}
-          <p className="text-gray-400">
-            {user ? `Welcome back, ${user.email}` : "Fetching your profile..."}
-          </p>
-        </div>
-        <span className="px-3 py-1 bg-green-500/20 text-green-400 rounded-full text-xs font-bold uppercase border border-green-500/30">
-          System Online
-        </span>
+    <div className="max-w-5xl mx-auto space-y-8">
+      <header>
+        <h1 className="text-3xl font-bold text-white mb-2">Dashboard</h1>
+        <p className="text-slate-400">Welcome back, {user.email}</p>
       </header>
 
-      {user && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="space-y-6">
-            {/* Account Info Card */}
-            <div className="p-6 bg-[#1a1f2e] border border-gray-800 rounded-2xl shadow-sm">
-              <h3 className="text-sm font-bold text-gray-500 uppercase mb-4">
-                Account
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Account Info Card */}
+        <div className="p-6 rounded-2xl bg-[#161a23] border border-slate-800 shadow-sm relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-purple-500/10 rounded-full blur-3xl -mr-10 -mt-10 transition-transform group-hover:scale-150"></div>
+          <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+            Account
+          </h3>
+          <p className="text-xl font-semibold text-white mb-1">{user.email}</p>
+          <span className="inline-block px-2 py-1 bg-purple-500/20 text-purple-400 text-xs font-bold rounded-md uppercase mt-2">
+            {user.role}
+          </span>
+        </div>
+
+        {/* Admin Stats (Only visible to admin) */}
+        {user.role === "admin" && (
+          <>
+            <div className="p-6 rounded-2xl bg-[#161a23] border border-slate-800 shadow-sm">
+              <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+                Total Subscribers
               </h3>
-              <p className="text-lg font-semibold text-white">{user.email}</p>
-              <p className="text-sm text-blue-400 font-mono">
-                Role: {user.role}
+              <p className="text-4xl font-extrabold text-white">
+                {stats.totalSubscribers}
               </p>
             </div>
+            <div className="p-6 rounded-2xl bg-[#161a23] border border-slate-800 shadow-sm">
+              <h3 className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-4">
+                Active Plans
+              </h3>
+              <p className="text-4xl font-extrabold text-white">
+                {stats.activePlans}
+              </p>
+            </div>
+          </>
+        )}
+      </div>
 
-            {/* ADMIN PANEL: CRUD ACTIONS */}
-            {user.role === "admin" && (
-              <div className="p-6 bg-purple-900/10 border border-purple-500/30 rounded-2xl space-y-4">
-                <h3 className="text-sm font-bold text-purple-400 uppercase">
-                  Admin CRUD Panel
-                </h3>
-
-                {/* Create Plan Button */}
-                <button
-                  onClick={async () => {
-                    const name = prompt("Plan Name (e.g. Pro)?");
-                    const price = prompt("Price (e.g. 50)?");
-                    const days = prompt("Duration in Days (e.g. 30)?");
-                    if (name && price && days) {
-                      try {
-                        await api.post("/plans/", {
-                          name,
-                          price: Number(price),
-                          duration_days: Number(days),
-                        });
-                        alert("Plan Created!");
-                        window.location.reload();
-                      } catch (e) {
-                        alert("Failed to create plan");
-                      }
-                    }
-                  }}
-                  className="w-full py-2 bg-purple-600 hover:bg-purple-500 text-white rounded font-bold text-xs transition"
-                >
-                  + CREATE NEW PLAN
-                </button>
-
-                {/* Logic for Stats (Already in your code) */}
-                <div className="pt-4 border-t border-purple-500/20">
-                  <p className="text-xs text-gray-400">
-                    Total Subscribers:{" "}
-                    <span className="text-white">{stats.totalSubscribers}</span>
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    Active Plans:{" "}
-                    <span className="text-white">{stats.activePlans}</span>
-                  </p>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Subscription Section (Right side) */}
-          <div className="md:col-span-2">
-            <MySubscription />
-          </div>
-        </div>
-      )}
+      <div className="p-8 rounded-2xl bg-gradient-to-r from-purple-900/40 to-blue-900/40 border border-purple-500/20 text-center">
+        <h2 className="text-2xl font-bold text-white mb-2">Ready to build?</h2>
+        <p className="text-slate-300 mb-6">
+          Check out our plans to unlock premium features.
+        </p>
+        <button
+          onClick={() => router.push("/plans")}
+          className="px-6 py-2 bg-white text-black font-bold rounded-lg hover:bg-gray-200 transition"
+        >
+          View Plans
+        </button>
+      </div>
     </div>
   );
 }
