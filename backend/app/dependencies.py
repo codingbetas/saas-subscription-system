@@ -1,6 +1,7 @@
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
+from sqlalchemy import select
 from app.database import SessionLocal
 from app.auth import verify_token
 from app import models
@@ -26,8 +27,8 @@ def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(
             detail="Invalid or expired token"
         )
 
-    user = db.query(models.User).filter(models.User.id == int(user_id)).first()
-
+    user = db.execute(select(models.User).filter(models.User.id == int(user_id))).scalar_one_or_none()
+    
     if user is None:
         raise HTTPException(status_code=401, detail="User not found")
 
