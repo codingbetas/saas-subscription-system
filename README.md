@@ -7,10 +7,10 @@ A production-grade, full-stack SaaS engine built with a decoupled architecture. 
 ## 📸 Screenshots
 
 ### Billing & Plans (Stripe Integration)
-![Billing and Plans](./screenshots/billing.png)
+![Billing and Plans](./assets/billing.png)
 
 ### Dashboard & Admin Controls
-![Dashboard](./screenshots/dashboard.png)
+![Dashboard](./assets/dashboard.png)
 
 ## 🛠️ Tech Stack
 - **Frontend:** Next.js 16 (App Router), Tailwind CSS, Axios, Sonner (Toasts)
