@@ -21,11 +21,11 @@ pydantic_core==2.41.5
 python-dotenv==1.0.1
 python-jose==3.5.0
 python-multipart==0.0.22
+razorpay==2.0.1
 rsa==4.9.1
 six==1.17.0
 SQLAlchemy==2.0.48
 starlette==0.52.1
-stripe==17.1.0
 typing-inspection==0.4.2
 typing_extensions==4.15.0
 uvicorn==0.41.0

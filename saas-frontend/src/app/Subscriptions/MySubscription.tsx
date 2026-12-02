@@ -1,4 +1,5 @@
 "use client";
+import Script from "next/script";
 import { toast } from "sonner";
 import { useEffect, useState, useRef } from "react";
 import api from "@/utils/api";
@@ -64,15 +65,34 @@ export default function MySubscription() {
   const handleSubscribe = async (planId: number) => {
     setSubscribingTo(planId);
     try {
-      // 1. Ask our backend to create a Stripe Checkout Session
       const res = await api.post(`/subscription/checkout/${planId}`);
+      const { order_id, amount, currency, key_id } = res.data;
 
-      // 2. Redirect the browser to Stripe's secure payment page
-      window.location.href = res.data.checkout_url;
+      const options = {
+        key: key_id,
+        amount: amount,
+        currency: currency,
+        name: "SaaSify Studio",
+        description: "Upgrade to Pro Plan",
+        order_id: order_id,
+        handler: async function (response: any) {
+          toast.success("Payment successful! Subscription active.", {
+            duration: 5000,
+          });
+          fetchData();
+        },
+        theme: {
+          color: "#8b5cf6",
+        },
+      };
+
+      const rzp = new (window as any).Razorpay(options);
+      rzp.open();
     } catch (err: any) {
       toast.error(err.response?.data?.detail || "Failed to start checkout", {
         duration: 4000,
       });
+    } finally {
       setSubscribingTo(null);
     }
   };
@@ -86,6 +106,7 @@ export default function MySubscription() {
 
   return (
     <div className="max-w-5xl mx-auto">
+      <Script src="https://checkout.razorpay.com/v1/checkout.js" />
       <div className="mb-12">
         <h1 className="text-3xl font-bold text-white mb-2">Billing & Plans</h1>
         <p className="text-slate-400">

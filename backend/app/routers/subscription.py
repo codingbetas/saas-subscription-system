@@ -1,5 +1,7 @@
 import os
-import stripe
+import razorpay
+import hmac
+import hashlib
 import json
 from fastapi import APIRouter, Depends, HTTPException, Header, Request
 from sqlalchemy.orm import Session, joinedload
@@ -92,51 +94,64 @@ def subscribe(
     db.refresh(subscription)
     return SubscriptionResponse.model_validate(subscription)
 
-stripe.api_key = os.getenv("STRIPE_SECRET_KEY")
+razorpay_client = razorpay.Client(auth=(os.getenv("RAZORPAY_KEY_ID"), os.getenv("RAZORPAY_KEY_SECRET")))
 
 @router.post("/checkout/{plan_id}")
-def create_checkout_session(plan_id: int, db: Session = Depends(get_db), current_user: models.User = Depends(get_current_user)):
+def create_checkout_session(
+    plan_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
     plan = db.execute(select(models.Plan).filter(models.Plan.id == plan_id)).scalar_one_or_none()
     if not plan:
         raise HTTPException(status_code=404, detail="Plan not found")
 
+    # Razorpay expects the amount in paise (INR * 100)
+    # Assuming your plan.price is in USD, let's convert to INR for testing (1 USD = 83 INR)
+    amount_in_inr = plan.price * 83 
+    amount_in_paise = int(amount_in_inr * 100) 
+
     try:
-        checkout_session = stripe.checkout.Session.create(
-            line_items=[{
-                'price_data': {
-                    'currency': 'usd',
-                    'product_data': {'name': plan.name},
-                    'unit_amount': int(plan.price * 100),
-                },
-                'quantity': 1,
-            }],
-            mode='payment',
-            success_url=os.getenv("STRIPE_SUCCESS_URL"),
-            cancel_url=os.getenv("STRIPE_CANCEL_URL"),
-            client_reference_id=str(current_user.id),
-            metadata={"plan_id": str(plan.id)}
-        )
-        return {"checkout_url": checkout_session.url}
+        order = razorpay_client.order.create({
+            "amount": amount_in_paise,
+            "currency": "INR",
+            "receipt": f"receipt_{current_user.id}_{plan_id}",
+            "notes": {
+                "user_id": str(current_user.id),
+                "plan_id": str(plan.id)
+            }
+        })
+        return {
+            "order_id": order["id"], 
+            "amount": order["amount"],
+            "currency": order["currency"],
+            "key_id": os.getenv("RAZORPAY_KEY_ID")
+        }
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
 @router.post("/webhook")
-async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
+async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     payload = await request.body()
-    sig_header = request.headers.get("stripe-signature")
-    webhook_secret = os.getenv("STRIPE_WEBHOOK_SECRET")
+    signature = request.headers.get("x-razorpay-signature")
+    webhook_secret = os.getenv("RAZORPAY_WEBHOOK_SECRET")
 
-    try:
-        event = stripe.Webhook.construct_event(payload, sig_header, webhook_secret)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Invalid payload")
-    except stripe.error.SignatureVerificationError:
+    # Verify the webhook signature
+    expected_signature = hmac.new(
+        webhook_secret.encode(), payload, hashlib.sha256
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_signature, signature):
         raise HTTPException(status_code=400, detail="Invalid signature")
 
-    if event['type'] == 'checkout.session.completed':
-        session = event['data']['object'].to_dict()
-        user_id = int(session['client_reference_id'])
-        plan_id = int(session['metadata']['plan_id'])
+    event = json.loads(payload)
+    
+    if event['event'] == 'payment.captured':
+        payment_entity = event['payload']['payment']['entity']
+        notes = payment_entity['notes']
+        
+        user_id = int(notes['user_id'])
+        plan_id = int(notes['plan_id'])
 
         plan = db.execute(select(models.Plan).filter(models.Plan.id == plan_id)).scalar_one_or_none()
         if plan:
