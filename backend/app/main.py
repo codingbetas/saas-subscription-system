@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import engine, Base
 from app import models
-from app.routers import auth, users, plans, subscription, admin
+from app.routers import auth, users, plans, subscription, admin, studio
 
 # 1. Initialize App
 app = FastAPI(
@@ -29,6 +29,7 @@ app.include_router(users.router)
 app.include_router(plans.router)
 app.include_router(subscription.router)
 app.include_router(admin.router)
+app.include_router(studio.router)
 
 @app.get("/")
 def health_check():
