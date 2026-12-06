@@ -10,8 +10,10 @@ class User(Base):
     email: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
     hashed_password: Mapped[str] = mapped_column(String, nullable=False)
     role: Mapped[str] = mapped_column(String, default="user")
+    api_key: Mapped[str] = mapped_column(String, nullable=True)  # <--- ADD THIS LINE
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
-
+    provider: Mapped[str] = mapped_column(String, default="groq")
+    custom_model: Mapped[str] = mapped_column(String, nullable=True)
     subscriptions: Mapped[list["Subscription"]] = relationship(back_populates="user")
 
 
@@ -59,3 +61,32 @@ class OutboxEvent(Base):
     payload: Mapped[str] = mapped_column(String, nullable=False)
     processed: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+
+class ProcessedWebhook(Base):
+    __tablename__ = "processed_webhooks"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    event_id: Mapped[str] = mapped_column(String, unique=True, index=True) # e.g., Razorpay payment_id
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+class Conversation(Base):
+    __tablename__ = "conversations"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    title: Mapped[str] = mapped_column(String, default="New Chat")
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+    messages: Mapped[list["Message"]] = relationship(back_populates="conversation", cascade="all, delete-orphan")
+
+class Message(Base):
+    __tablename__ = "messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True, index=True)
+    conversation_id: Mapped[int] = mapped_column(ForeignKey("conversations.id"))
+    role: Mapped[str] = mapped_column(String) # "user" or "assistant"
+    content: Mapped[str] = mapped_column(String)
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
+
+    conversation: Mapped["Conversation"] = relationship(back_populates="messages")

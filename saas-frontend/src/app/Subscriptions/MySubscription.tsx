@@ -65,7 +65,16 @@ export default function MySubscription() {
   const handleSubscribe = async (planId: number) => {
     setSubscribingTo(planId);
     try {
-      const res = await api.post(`/subscription/checkout/${planId}`);
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = crypto.randomUUID();
+      }
+
+      const res = await api.post(
+        `/subscription/checkout/${planId}`,
+        {},
+        { headers: { "X-Idempotency-Key": idempotencyKeyRef.current } },
+      );
+
       const { order_id, amount, currency, key_id } = res.data;
 
       const options = {
@@ -79,6 +88,7 @@ export default function MySubscription() {
           toast.success("Payment successful! Subscription active.", {
             duration: 5000,
           });
+          idempotencyKeyRef.current = null;
           fetchData();
         },
         theme: {

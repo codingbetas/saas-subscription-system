@@ -11,6 +11,7 @@ import {
   Sparkles,
   Menu,
   X,
+  Settings,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -54,6 +55,14 @@ export default function RootLayout({
         className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${path === "/studio" ? "bg-purple-500/10 text-purple-400 font-medium" : "text-slate-400 hover:text-white hover:bg-slate-800/50"}`}
       >
         <Sparkles className="w-5 h-5" /> AI Studio
+      </Link>
+
+      <Link
+        href="/settings"
+        onClick={() => setIsMobileMenuOpen(false)}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${path === "/settings" ? "bg-purple-500/10 text-purple-400 font-medium" : "text-slate-400 hover:text-white hover:bg-slate-800/50"}`}
+      >
+        <Settings className="w-5 h-5" /> Settings
       </Link>
     </>
   );

@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import select
+from pydantic import BaseModel
 from app.database import SessionLocal
 from app import models, schemas
 from app.auth import hash_password
@@ -35,3 +36,20 @@ def get_me(current_user=Depends(get_current_user)):
         "email": current_user.email,
         "role": current_user.role
     }
+
+class ApiKeyUpdate(BaseModel):
+    api_key: str
+    provider: str # <--- ADD THIS
+    custom_model: str | None = None
+
+@router.post("/settings/api-key")
+def update_api_key(
+    data: ApiKeyUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(get_current_user)
+):
+    current_user.api_key = data.api_key
+    current_user.provider = data.provider 
+    current_user.custom_model = data.custom_model
+    db.commit()
+    return {"message": "API key updated successfully"}
