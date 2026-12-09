@@ -122,7 +122,7 @@ def generate_ai(body: PromptRequest, request: Request, db: Session = Depends(get
         completion = client.chat.completions.create(
             model=model_to_use,
             messages=messages_payload,
-            max_tokens=800
+            max_tokens=2400
         )
         ai_response = completion.choices[0].message.content
 
