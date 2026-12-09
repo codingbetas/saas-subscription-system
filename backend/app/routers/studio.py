@@ -111,7 +111,7 @@ def generate_ai(body: PromptRequest, request: Request, db: Session = Depends(get
         4. CRITICAL: If you mention a specific technology (like Kafka, Redis, Postgres), you MUST provide an official documentation link in Markdown format. Example: "For more details, see the [Kafka Documentation](https://kafka.apache.org/documentation/)".
         Keep explanations short.
         """
-    messages_payload.append({"role": "system", "content": system_prompt})
+        messages_payload.append({"role": "system", "content": system_prompt})
 
     for msg in history:
         messages_payload.append({"role": msg.role, "content": msg.content})
@@ -122,7 +122,7 @@ def generate_ai(body: PromptRequest, request: Request, db: Session = Depends(get
         completion = client.chat.completions.create(
             model=model_to_use,
             messages=messages_payload,
-            max_tokens=2048
+            max_tokens=800
         )
         ai_response = completion.choices[0].message.content
 
