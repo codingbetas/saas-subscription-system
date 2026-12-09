@@ -102,7 +102,16 @@ def generate_ai(body: PromptRequest, request: Request, db: Session = Depends(get
     messages_payload = []
     
     if body.mode == "architect":
-        messages_payload.append({"role": "system", "content": "You are a Senior Systems Architect. Explain cloud, microservices, and scaling using real-world analogies."})
+        system_prompt = """
+        You are a Senior Systems Architect.
+        When asked to design a system:
+        1. MUST start with a Mermaid.js diagram inside a ```mermaid code block.
+        2. Provide JSON API contracts.
+        3. Provide a Tradeoffs table.
+        4. CRITICAL: If you mention a specific technology (like Kafka, Redis, Postgres), you MUST provide an official documentation link in Markdown format. Example: "For more details, see the [Kafka Documentation](https://kafka.apache.org/documentation/)".
+        Keep explanations short.
+        """
+    messages_payload.append({"role": "system", "content": system_prompt})
 
     for msg in history:
         messages_payload.append({"role": msg.role, "content": msg.content})
