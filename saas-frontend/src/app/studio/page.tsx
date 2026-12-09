@@ -78,7 +78,8 @@ export default function StudioPage() {
       </div>
 
       {/* CHAT TIMELINE AREA */}
-      <div className="flex-1 overflow-y-auto bg-white dark:bg-[#161a23] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-4 space-y-6 relative">
+      {/* CHAT TIMELINE AREA */}
+      <div className="h-[75vh] overflow-y-auto bg-white dark:bg-[#161a23] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-4 space-y-6 relative pb-20">
         <div className="absolute left-8 top-0 bottom-0 w-px bg-slate-200 dark:bg-slate-800 hidden md:block" />
 
         {messages.length === 0 && (
