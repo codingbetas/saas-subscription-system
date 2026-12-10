@@ -49,7 +49,7 @@ export default function StudioPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto py-10 px-4 flex flex-col h-[calc(100vh-100px)]">
+    <div className="max-w-4xl mx-auto py-10 px-4 flex flex-col h-screen">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-2xl font-bold text-black dark:text-white flex items-center gap-2">
           <Sparkles className="text-purple-500" /> AI Studio
@@ -77,9 +77,8 @@ export default function StudioPage() {
         </button>
       </div>
 
-      {/* CHAT TIMELINE AREA */}
-      {/* CHAT TIMELINE AREA */}
-      <div className="h-[75vh] overflow-y-auto bg-white dark:bg-[#161a23] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-4 space-y-6 relative pb-20">
+      {/* CHAT TIMELINE AREA - Changed to flex-1 so it grows to fill space */}
+      <div className="flex-1 overflow-y-auto bg-white dark:bg-[#161a23] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 mb-4 space-y-6 relative pb-20">
         <div className="absolute left-8 top-0 bottom-0 w-px bg-slate-200 dark:bg-slate-800 hidden md:block" />
 
         {messages.length === 0 && (
@@ -149,8 +148,8 @@ export default function StudioPage() {
         )}
       </div>
 
-      {/* INPUT AREA */}
-      <div className="flex gap-2">
+      {/* INPUT AREA - Keeps fixed at bottom */}
+      <div className="flex gap-2 shrink-0">
         <input
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
