@@ -12,7 +12,7 @@ A production-grade, full-stack SaaS engine built with a decoupled architecture. 
 ### Billing & Plans (Razorpay)
 ![Billing and Plans](./assets/billing.png)
 
-## 🧠 AI-Powered System Design Studio  <--- ADD IT HERE
+## 🧠 AI-Powered System Design Studio 
 Instead of a generic chatbot, this project features a specialized **System Architect Mode** built with a custom system prompt and Mermaid.js rendering. 
 
 When users ask for a system design, the AI (powered by Groq/OpenAI/Gemini) returns:
