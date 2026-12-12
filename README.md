@@ -7,7 +7,7 @@ A production-grade, full-stack SaaS engine built with a decoupled architecture. 
 ## 📸 Screenshots
 
 ### AI System Architect Mode (Mermaid + BYOK)
-![AI Studio](./assets/studio.png)
+![AI Studio](./assets/architect=mode.png)
 
 ### Billing & Plans (Razorpay)
 ![Billing and Plans](./assets/billing.png)
